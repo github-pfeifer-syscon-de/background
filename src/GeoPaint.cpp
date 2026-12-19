@@ -251,28 +251,29 @@ GeoPaint::weather_image_notify(WeatherImageRequest& request)
             psc::log::Log::logAdd(psc::log::Level::Error, [&] {
                 return std::format("weather_image_notify error {} ", error);
             });
-            return;
         }
-        if (requestPixbuf) {
-            psc::log::Log::logAdd(psc::log::Level::Debug, [&] {
-                return std::format("weather_image_notify bytes {} width {} height {}"
-                    , requestPixbuf->get_byte_length(), requestPixbuf->get_width(), requestPixbuf->get_height());;
-            });
-            m_weatherPix->setPixmap(requestPixbuf);
-            //request.mapping(requestPixbuf, weatherPixmap);
-            m_starWin->update();
-            auto readerRegistry = m_readerRegistry.get();
+        else {
+            if (requestPixbuf) {
+                psc::log::Log::logAdd(psc::log::Level::Debug, [&] {
+                    return std::format("weather_image_notify bytes {} width {} height {}"
+                        , requestPixbuf->get_byte_length(), requestPixbuf->get_width(), requestPixbuf->get_height());;
+                });
+                m_weatherPix->setPixmap(requestPixbuf);
+                //request.mapping(requestPixbuf, weatherPixmap);
+                m_starWin->update();
+            }
+            else {
+                std::cout << "GeoPaint::weather_image_notify "
+                          << " m_weatherPix " << static_cast<void*>(m_weatherPix.get())
+                          << " pixbuf " <<  static_cast<void*>(requestPixbuf.get()) << std::endl;
+            }
+        }
+        auto* readerRegistry = m_readerRegistry.get();
         auto ctx = Glib::MainContext::get_default();
         ctx->signal_idle().connect_once(        // delay removal
             sigc::bind(
                     sigc::mem_fun(*readerRegistry, &ImageAsyncReaderRegistry::remove_reader)
                     , asyncReaderPtr));
-        }
-        else {
-            std::cout << "GeoPaint::weather_image_notify "
-                      << " m_weatherPix " << static_cast<void*>(m_weatherPix.get())
-                      << " pixbuf " <<  static_cast<void*>(requestPixbuf.get()) << std::endl;
-        }
     });
     asyncReader->requestPixbuf();
     m_readerRegistry->move_reader(asyncReader);
