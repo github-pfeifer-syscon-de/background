@@ -24,6 +24,7 @@
 #include <vector>
 #include <exception>
 #include <format>
+#include <map>
 
 // decorator, astronomic unit (distance earth to sun)
 consteval double operator ""_AU(const long double dist)
@@ -37,8 +38,10 @@ consteval double operator ""_AU(const long double dist)
 //    return static_cast<double>(dist);
 //}
 
+// there are two approaches
+//   here: variadic template: + compile time check - needs init in templ.
 template<typename T, T... args>
-struct LinGradient {
+class LinGradientT {
     const std::array<T, sizeof...(args)> m_stops{args...};
     static_assert(sizeof...(args) > 0 && sizeof...(args) % 2 == 0, "expecting a even number of values to be used as pairs");
     template<typename U>
@@ -52,30 +55,64 @@ struct LinGradient {
              || arg < 0.0
              || arg > 1.0) {
                 return false;
-            }
-            return is_ascending(arg, argse...);
+             }
+             return is_ascending(arg, argse...);
         }
         return is_ascending(prev, argse...);
     }
     static_assert(is_ascending(-0.0000001, args...), "expecting ascending stop source values in range 0..1");
-    T intrapolate(T value)
-    {
+public:
+    T intrapolate(T value) const {
         for (size_t i = 0; i < m_stops.size(); i+=2) {
             if (m_stops[i] > value) {
                 if (i == 0) {       // return first entry
                     return m_stops[1];
                 }
                 T diff = (m_stops[i] - m_stops[i-2]);
-                //if (diff <= 0.0) {  // ignore entries with zero distance ... avoid div by zero
-                //    std::cout << std::format("expecting ascending stop source values, but {}[{}] and {}[{}] match -> ignoring",
-                //        m_stops[i-2], i-2, m_stops[i], i) << std::endl;
-                //    continue;
-                //}
                 T step = (value - m_stops[i-2]) / diff;
                 return std::lerp(m_stops[i-1], m_stops[i+1], step);
             }
         }
         return m_stops[m_stops.size() - 1];
+    }
+    virtual ~LinGradientT() = default;
+};
+
+//   here: use parameter: + nice writing + effective lookup by map - bad init = need template values
+template<typename T,size_t N>
+class LinGradientP {
+protected:
+    std::map<T, T> m_steps;
+    static_assert(N > 2 && N % 2 == 0, "expecting a even number of values to be used as pairs");
+public:
+    LinGradientP(T const(&arr)[N]) {
+        T last{-0.00001};
+        for (size_t i = 0; i < N; i += 2) {
+            if (last < arr[i]) {
+                m_steps.insert(std::make_pair(arr[i], arr[i+1]));
+                last = arr[i];
+            }
+            else {  // don't throw in constructor
+                std::cout << "expecting ascending stop source values"
+                          << " not using [" << i << "] last " << last << " arr " << arr[i] << std::endl;
+            }
+        }
+    }
+    virtual ~LinGradientP() = default;
+    T intrapolate(T value) const {
+        auto iter = m_steps.upper_bound(value);
+        if (iter != m_steps.end()) {
+            if (iter == m_steps.begin()) {
+                return iter->second;
+            }
+            auto prev = iter;
+            --prev;
+            T diff = (iter->first - prev->first);
+            T step = (value - prev->first) / diff;
+            return std::lerp(prev->second, iter->second, step);
+        }
+        --iter;
+        return iter->second;
     }
 };
 

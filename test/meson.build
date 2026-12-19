@@ -22,7 +22,7 @@ test('astro_test', astro_test)
 #   download dbf-data-variant from
 #    https://gdz.bkg.bund.de/index.php as links may change: search gn250,
 #        ignore online service links like...inspire..., use direct download
-#   the directory that contains GN250_p.dbf should be used as parameter when starting gn250_conf
+#   the directory that contains GN250_p.dbf should be used as parameter when starting gn250_conv
 #   see gn250_conv sources, you may vary the selection to your taste
 #     the output gn250.geo.json will be placed in the current directory
 if projGeo_lib.found()

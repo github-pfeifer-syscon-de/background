@@ -240,34 +240,43 @@ void GeoPaint::setGeoMargin(double geoMargin)
 void
 GeoPaint::weather_image_notify(WeatherImageRequest& request)
 {
-    auto requestPixbuf = request.get_pixbuf();
+    //auto requestPixbuf = request.get_pixbuf();
+    if (!m_readerRegistry) {
+        m_readerRegistry = std::make_unique<ImageAsyncReaderRegistry>();
+    }
+    auto asyncReader = std::make_unique<ImageAsyncReader>(request.get_stream());
+    asyncReader->signal_image().connect([this,asyncReaderPtr = asyncReader.get()]  // need use .get here, as within the lambda body the uniqueptr is gone!
+        (const std::string& error, const Glib::RefPtr<Gdk::Pixbuf>& requestPixbuf) {
+        if (!error.empty()) {
+            psc::log::Log::logAdd(psc::log::Level::Error, [&] {
+                return std::format("weather_image_notify error {} ", error);
+            });
+            return;
+        }
+        if (requestPixbuf) {
+            psc::log::Log::logAdd(psc::log::Level::Debug, [&] {
+                return std::format("weather_image_notify bytes {} width {} height {}"
+                    , requestPixbuf->get_byte_length(), requestPixbuf->get_width(), requestPixbuf->get_height());;
+            });
+            m_weatherPix->setPixmap(requestPixbuf);
+            //request.mapping(requestPixbuf, weatherPixmap);
+            m_starWin->update();
+            auto readerRegistry = m_readerRegistry.get();
+        auto ctx = Glib::MainContext::get_default();
+        ctx->signal_idle().connect_once(        // delay removal
+            sigc::bind(
+                    sigc::mem_fun(*readerRegistry, &ImageAsyncReaderRegistry::remove_reader)
+                    , asyncReaderPtr));
+        }
+        else {
+            std::cout << "GeoPaint::weather_image_notify "
+                      << " m_weatherPix " << static_cast<void*>(m_weatherPix.get())
+                      << " pixbuf " <<  static_cast<void*>(requestPixbuf.get()) << std::endl;
+        }
+    });
+    asyncReader->requestPixbuf();
+    m_readerRegistry->move_reader(asyncReader);
     m_weatherRequested = false;
-    if (requestPixbuf) {
-        psc::log::Log::logAdd(psc::log::Level::Debug, [&] {
-            return std::format("weather_image_notify bytes {} width {} height {}"
-                , requestPixbuf->get_byte_length(), requestPixbuf->get_width(), requestPixbuf->get_height());;
-        });
-        //std::cout << "GeoPaint::weather_image_notify weather "
-        //          << requestPixbuf->get_width() << "x" << requestPixbuf->get_height() << std::endl;
-        //auto weatherPixmap = m_weatherPix->getPixmap();
-        //if (!weatherPixmap) {
-        //    auto weather_width = get_weather_image_size();
-        //    auto weather_height = get_weather_image_size();
-        //    weatherPixmap = Gdk::Pixbuf::create(Gdk::COLORSPACE_RGB, true, 8, weather_width, weather_height);
-            //std::cout << "create pixmap " << weatherPixmap->get_width() << "x" << weatherPixmap->get_height() << std::endl;
-        //    m_weatherPix->setPixmap(weatherPixmap);
-        //}
-        // since we requested the correct area use it
-        // but maybe we should consider pix coords
-        m_weatherPix->setPixmap(requestPixbuf);
-        //request.mapping(requestPixbuf, weatherPixmap);
-        m_starWin->update();
-    }
-    else {
-        std::cout << "GeoPaint::weather_image_notify "
-                  << " m_weatherPix " << static_cast<void*>(m_weatherPix.get())
-                  << " pixbuf " <<  static_cast<void*>(requestPixbuf.get()) << std::endl;
-    }
 }
 
 void

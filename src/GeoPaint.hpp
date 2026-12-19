@@ -140,9 +140,6 @@ public:
     Gdk::RGBA heightToColor(double height_m);
     void resetFeatures(bool refresh = false);
     void setFeature(const Glib::ustring& feature);
-    inline static LinGradient<double, 0.0, 1.0, 0.5, 0.0, 1.0, 0.5> gradientRed;
-    inline static LinGradient<double, 0.25, 1.0, 0.75, 0.0> gradientGreen;
-    inline static LinGradient<double, 0.25, 0.0, 0.75, 1.0> gradientBlue;
     inline static auto MIN_COORD_DIFF{0.001};
 protected:
     bool findGeoMinMax(bool addBorder = true);
@@ -203,8 +200,19 @@ private:
     std::shared_ptr<Weather> m_weatherService;
     bool m_weatherRequested{};
     double m_weatherTransparence;
+    std::unique_ptr<ImageAsyncReaderRegistry> m_readerRegistry;
     std::shared_ptr<Flights> m_flightService;
     std::vector<PtrFlight> m_flights;
     std::vector<psc::geo::PtrFeature> m_geoVectors;
     std::vector<psc::geo::PtrFeature> m_geoPoints;
+    inline static LinGradientT<double, 0.0, 1.0, 0.5, 0.0, 1.0, 0.5> gradientRed;
+    inline static LinGradientT<double, 0.25, 1.0, 0.75, 0.0> gradientGreen;
+    inline static LinGradientT<double, 0.25, 0.0, 0.75, 1.0> gradientBlue;
+    // requires member init
+    //, gradientRed{LinGradientP({0.0, 1.0, 0.5, 0.0, 1.0, 0.5})}
+    //, gradientGreen{LinGradientP({0.25, 1.0, 0.75, 0.0})}
+    //, gradientBlue{LinGradientP({0.25, 0.0, 0.75, 1.0})}
+    //LinGradientP<double,6> gradientRed;
+    //LinGradientP<double,4> gradientGreen;
+    //LinGradientP<double,4> gradientBlue;
 };
